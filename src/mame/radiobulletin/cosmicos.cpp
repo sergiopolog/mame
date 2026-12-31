@@ -2,14 +2,14 @@
 // copyright-holders:Curt Coder
 /*
 
-    COSMICOS
+    COSMICOS (COSmac MIni COmputer System)
 
-    http://retro.hansotten.nl/index.php?page=1802-cosmicos
+    http://retro.hansotten.nl/radio-bulletin/1802-cosmicos/
 
     Press G to start, and to enable the debugger (if -debug used).
     The video options include 8-digit LEDs, 2-digit LEDs, and CRT,
-    of which the default is the 8-digit LEDs. Unknown how to enable
-    the others.
+    of which the default is the 8-digit LEDs together with the CRT.
+    Unknown how to enable the others.
 
     HEX-monitor
 
@@ -394,8 +394,8 @@ void cosmicos_state::set_cdp1802_mode(int mode)
 	case MODE_PAUSE:
 		m_leds[LED_PAUSE] = 1;
 
-		m_wait = 1;
-		m_clear = 0;
+		m_wait = 0;
+		m_clear = 1;
 		break;
 
 	case MODE_RESET:
@@ -663,6 +663,8 @@ void cosmicos_state::cosmicos(machine_config &config)
 	m_maincpu->q_cb().set(FUNC(cosmicos_state::q_w));
 	m_maincpu->dma_rd_cb().set(FUNC(cosmicos_state::dma_r));
 	m_maincpu->sc_cb().set(FUNC(cosmicos_state::sc_w));
+	m_maincpu->sc_cb().append(m_cti, FUNC(cdp1864_device::sc_w));
+	m_maincpu->tpa_cb().set(m_cti, FUNC(cdp1864_device::tpa_w));
 
 	/* video hardware */
 	config.set_default_layout(layout_cosmicos);
@@ -714,4 +716,4 @@ ROM_END
 /* System Drivers */
 
 //    YEAR  NAME      PARENT  COMPAT  MACHINE   INPUT     CLASS           INIT        COMPANY           FULLNAME    FLAGS
-COMP( 1979, cosmicos, 0,      0,      cosmicos, cosmicos, cosmicos_state, empty_init, "Radio Bulletin", "Cosmicos", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_GRAPHICS )
+COMP( 1979, cosmicos, 0,      0,      cosmicos, cosmicos, cosmicos_state, empty_init, "Radio Bulletin", "COSMICOS", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_GRAPHICS )

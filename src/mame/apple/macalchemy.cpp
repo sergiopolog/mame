@@ -96,11 +96,8 @@ private:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 
-	void cuda_reset_w(int state)
-	{
-		m_maincpu->set_input_line(INPUT_LINE_HALT, state);
-		m_maincpu->set_input_line(INPUT_LINE_RESET, state);
-	}
+	void cuda_power_w(int state);
+	void cuda_reset_w(int state);
 
 	u32 machine_id_r(offs_t offset, u32 mem_mask);
 
@@ -127,6 +124,20 @@ void pmac6400_state::machine_reset()
 
 void pmac6400_state::init_pmac6400()
 {
+}
+
+void pmac6400_state::cuda_power_w(int state)
+{
+	if (state)
+	{
+		machine().schedule_exit();
+	}
+}
+
+void pmac6400_state::cuda_reset_w(int state)
+{
+	m_maincpu->set_input_line(INPUT_LINE_HALT, state);
+	m_maincpu->set_input_line(INPUT_LINE_RESET, state);
 }
 
 u32 pmac6400_state::machine_id_r(offs_t offset, u32 mem_mask)
@@ -161,11 +172,10 @@ void pmac6400_state::pmac6400(machine_config &config)
 	m_machine_id = 0xE03F;
 
 	PPC603E(config, m_maincpu, 180'000'000);
-	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS | PPCDRC_MACOS_CACHE_HACK);
+	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS | PPCDRC_MACOS_CACHE_HACK | PPCDRC_BUS_RETRY);
 	m_maincpu->set_addrmap(AS_PROGRAM, &pmac6400_state::pmac6400_map);
 	m_maincpu->set_bus_frequency(MAIN_BUS_FREQUENCY);
 	m_maincpu->set_tb_divisor(4);
-	config.set_perfect_quantum(m_maincpu);
 
 	PCI_ROOT(config, m_pci_root, 0);
 	APPLPSX(config, m_psx, MAIN_BUS_FREQUENCY, "maincpu");
@@ -182,6 +192,7 @@ void pmac6400_state::pmac6400(machine_config &config)
 
 	OHARE(config, m_ohare);
 	m_ohare->set_maincpu_tag("maincpu");
+	m_ohare->set_via_retry(true); // keep Cuda's shift clock edges in order with OF's VIA accesses
 	m_ohare->irq_callback().set_inputline(m_maincpu, PPC_IRQ);
 	m_ohare->iobus_a_r_callback().set(FUNC(pmac6400_state::machine_id_r));
 
@@ -225,9 +236,11 @@ void pmac6400_state::pmac6400(machine_config &config)
 	CUDA_V2XX(config, m_cuda, XTAL(32'768));
 	m_cuda->set_default_bios_tag("341s0060");
 	m_cuda->reset_callback().set(FUNC(pmac6400_state::cuda_reset_w));
+	m_cuda->poweroff_callback().set(FUNC(pmac6400_state::cuda_power_w));
 	m_cuda->linechange_callback().set(m_adbbus, FUNC(adb_bus_device::adb_host_line_w));
 	m_cuda->via_clock_callback().set(m_ohare, FUNC(ohare_device::cb1_w));
 	m_cuda->via_data_callback().set(m_ohare, FUNC(ohare_device::cb2_w));
+	m_cuda->set_quantum_boost(true);
 
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
